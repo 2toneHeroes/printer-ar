@@ -9,6 +9,7 @@ Bambu Lab の3Dプリンタを、スマホのARで実寸のまま部屋に置い
 - H3C / P3C / X2D / P2S / H2D・H2S・H2C / A2L / A1 / A1 mini を実寸で表示
 - AMSの有無を切り替え
 - 扉・ふた・ベッドの動きに必要なスペースを枠で表示
+- 読み込みの進み具合と、ARでの置き方を案内
 
 ## 必要な環境
 
@@ -19,6 +20,7 @@ Bambu Lab の3Dプリンタを、スマホのARで実寸のまま部屋に置い
 ## 機種や寸法を変える
 1. `docs/printers.json` を編集（単位 mm、`[幅, 奥行, 高さ]`）
 2. `bash tools/build.sh`（Blender 5.2 が必要。寸法がずれたらエラーで止まる）
+3. `docs/index.html` の `V` の数字を上げる（古いキャッシュとの混在を防ぐ）
 
 形は大きさ確認用の簡略モデル。数値の出どころと推定箇所は各機種の `note` に記載。
 `docs/vendor/` は Google の model-viewer 4.4.0（Apache-2.0）。

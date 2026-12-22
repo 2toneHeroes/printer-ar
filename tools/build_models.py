@@ -31,7 +31,7 @@ def mat(n):
 def finish(o, m, bevel=0):
     if bevel:
         bpy.context.view_layer.objects.active = o
-        b = o.modifiers.new("b", "BEVEL"); b.width = bevel/1000; b.segments = 3
+        b = o.modifiers.new("b", "BEVEL"); b.width = bevel/1000; b.segments = 2
         bpy.ops.object.modifier_apply(modifier="b")
     o.data.materials.append(mat(m)); objs.append(o)
 
@@ -47,7 +47,7 @@ def spool(cx, cy, cz, r, w, m):
     for rr, ww, mm in ((r, 4, "dark"), (r*.86, w-8, m), (r, 4, "dark")):
         dx = 0 if mm != "dark" else (w/2-2)*(-1 if not getattr(spool, "f", 0) else 1)
         if mm == "dark": spool.f = 1-getattr(spool, "f", 0)
-        bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=rr/1000, depth=ww/1000,
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=rr/1000, depth=ww/1000,
             location=((cx+dx)/1000, cy/1000, cz/1000), rotation=(0, math.pi/2, 0))
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         finish(bpy.context.object, mm)

@@ -13,6 +13,8 @@ import json,glob,os
 d={}
 for f in sorted(glob.glob('docs/models/*.size.json')): d.update(json.load(open(f))); os.remove(f)
 assert len(d)==4*len(json.load(open('docs/printers.json',encoding='utf-8')))
+# mm=寸法, glb/usdz=バイト数（進捗表示に使う）
+d={k:dict(mm=v,**{e:os.path.getsize(f'docs/models/{k}.{e}') for e in ('glb','usdz')}) for k,v in d.items()}
 json.dump(d,open('docs/models/sizes.json','w'),indent=1)
 print(len(d),'models')
 P

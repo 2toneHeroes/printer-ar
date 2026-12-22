@@ -10,7 +10,6 @@
 if (/ Line\//.test(navigator.userAgent) && !/openExternalBrowser/.test(location.search))
   location.replace(location.pathname + '?openExternalBrowser=1' + location.hash);
 </script>
-<script type="module" src="vendor/model-viewer.min.js"></script>
 <style>
 :root{--bg:#e9ebea;--ink:#1b1f1e;--sub:#59615f;--line:#c6cbc9;--card:#f7f8f7;--go:#0b6b45;--zone:#c2410c}
 *{box-sizing:border-box}
@@ -26,7 +25,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 #pick svg{display:block;margin-bottom:6px;fill:#a4acaa}
 #pick [aria-pressed=true]{background:var(--card);font-weight:700}
 #pick [aria-pressed=true] svg{fill:var(--ink)}
-model-viewer{width:100%;height:min(39vh,420px);background:var(--card);border-radius:14px;--poster-color:transparent}
+#stage{position:relative;height:min(39vh,420px);background:var(--card);border-radius:14px;overflow:hidden}
+model-viewer{width:100%;height:100%;--poster-color:transparent;--progress-bar-height:0px;transition:opacity .25s}
+.loading model-viewer{opacity:0}
+#load{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:14px;color:var(--sub)}
+.loading #load{display:flex}
+#sil svg{display:block;height:min(20vh,200px);width:auto;max-width:70vw;fill:#c3c9c7}
+progress{appearance:none;-webkit-appearance:none;width:200px;height:8px;border:0;border-radius:4px;overflow:hidden;background:var(--line)}
+progress::-webkit-progress-bar{background:var(--line)}
+progress::-webkit-progress-value{background:var(--go);transition:width .15s}
+progress::-moz-progress-bar{background:var(--go)}
+#load button{min-height:44px;padding:0 20px;border:1px solid var(--ink);border-radius:10px;background:none}
+/* Android: AR中にカメラ映像へ重ねる案内 */
+#xr{position:absolute;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom));padding:14px 16px;border-radius:14px;
+ background:rgb(20 24 23/.86);color:#fff;font-size:17px;line-height:1.5;text-align:center;pointer-events:none}
 #ttl{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;margin:14px 0 2px}
 #ttl h2{font-size:24px;line-height:1.3;margin:0}#ttl span{color:var(--sub);font-size:14px}
 #dims{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 12px}
@@ -39,8 +51,24 @@ model-viewer{width:100%;height:min(39vh,420px);background:var(--card);border-rad
 #note{font-size:13px;color:var(--sub);border-top:1px solid var(--line);margin:0;padding-top:10px}
 #bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 #bar>*{max-width:728px;margin:auto}
-#go{display:block;width:100%;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
+#row{display:flex;gap:10px}
+#go{flex:1;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
+#go:disabled{background:linear-gradient(90deg,var(--go) var(--p,0%),#7d8a85 var(--p,0%));cursor:default}
+#how{flex:none;padding:0 16px;background:none;border:1px solid var(--ink);border-radius:12px}
 #msg{font-size:14px;text-align:center}
+dialog{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:18px;padding:20px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgb(10 14 13/.6)}
+dialog h2{margin:0;font-size:20px}
+dialog ol{margin:10px 0;padding-left:1.5em}dialog li{margin:6px 0}
+dialog p{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
+#start{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
+#close{display:block;width:100%;min-height:44px;margin-top:4px;background:none;border:0}
+#demo{display:block;width:100%;height:auto;max-height:26vh}
+#demo .ph{animation:sweep 4.5s ease-in-out infinite}
+#demo .pr{animation:pop 4.5s ease-out infinite}
+@keyframes sweep{0%,60%,100%{transform:translateX(0)}15%{transform:translateX(-46px)}40%{transform:translateX(46px)}}
+@keyframes pop{0%,55%{opacity:0}65%,95%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#demo *{animation:none!important}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -48,57 +76,197 @@ model-viewer{width:100%;height:min(39vh,420px);background:var(--card);border-rad
 <main>
  <h1>3Dプリンタを実寸で部屋に置いてみる</h1>
  <div id="pick" role="group" aria-label="機種"></div>
- <model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor"
+ <div id="stage" class="loading"><model-viewer id="mv" ar ar-modes="webxr scene-viewer quick-look" ar-scale="fixed" ar-placement="floor"
   camera-controls touch-action="pan-y" camera-orbit="-28deg 74deg auto" shadow-intensity="0.8" interaction-prompt="none"
-  alt="プリンタの実寸モデル"><button slot="ar-button" hidden></button></model-viewer>
+  alt="プリンタの実寸モデル"><button slot="ar-button" hidden></button><div id="xr" role="status" hidden></div></model-viewer>
+  <div id="load"><div id="sil"></div><progress id="bar1" max="100" value="0" aria-label="モデルの読み込み"></progress><span id="pct">モデルを読み込み中</span><button id="retry" hidden>もう一度読み込む</button></div></div>
  <div id="ttl"><h2 id="nm"></h2><span id="what" aria-live="polite"></span></div>
  <dl id="dims"><div><dt>幅</dt><dd id="w"></dd></div><div><dt>奥行</dt><dd id="d"></dd></div><div><dt>高さ</dt><dd id="h"></dd></div></dl>
  <label class="opt"><span><b id="amsn"></b><i id="amsp"></i></span><input type="checkbox" id="cb" checked></label>
  <label class="opt"><span><b>必要スペースの枠を表示</b><i>扉・ふた・ベッドの動きや排気の余白をオレンジの枠で表示</i></span><input type="checkbox" id="sp"></label>
  <p id="note"></p>
 </main>
-<div id="bar"><button id="go">部屋に置く</button><div id="msg" hidden></div></div>
+<div id="bar"><div id="row"><button id="go" disabled>準備中</button><button id="how">置き方</button></div><div id="msg" hidden></div></div>
+<dialog id="guide" aria-labelledby="gt">
+ <h2 id="gt">置き方</h2>
+ <svg id="demo" viewBox="0 0 320 170" aria-hidden="true">
+  <path d="M70 105h180l50 55H20z" fill="#d3d9d6"/><path d="M58 118h204M42 136h236M130 105l-20 55M190 105l20 55" stroke="#b4bcb9" fill="none"/>
+  <g class="pr"><rect x="135" y="62" width="50" height="62" rx="4" fill="#0b6b45"/><rect x="140" y="38" width="40" height="22" rx="4" fill="#5b9c80"/></g>
+  <g class="ph"><rect x="112" y="8" width="96" height="140" rx="12" fill="none" stroke="#1b1f1e" stroke-width="6"/></g>
+ </svg>
+ <ol><li>カメラを、置きたい<b>床や机</b>に向ける</li><li>スマホを<b>ゆっくり左右に</b>動かす</li><li>プリンタが出たら、<b>指でなぞって移動</b>、2本指をひねって向きを変える</li></ol>
+ <p>カメラが開いてから数秒は、何も表示されません。床を探している時間なので、そのまま動かし続けてください。暗い場所や無地の床では時間がかかります。</p>
+ <button id="start">カメラを開く</button><button id="close">閉じる</button>
+</dialog>
 <script type="module">
 const $ = i => document.getElementById(i), mv = $('mv');
+const LIB = 'vendor/model-viewer.min.js', LIB_BYTES = 1069272;
+const V = '?v=2';  // モデルや寸法を作り直したら数字を上げる（古いキャッシュとの混在を防ぐ）
 const get = u => fetch(u).then(r => { if (!r.ok) throw Error(u); return r.json(); });
-const [P, S] = await Promise.all([get('printers.json'), get('models/sizes.json')]);
-let cur = P.find(p => p.id === location.hash.slice(1)) || P[0];
 
-// 機種選択: 全機種を同じ縮尺の正面シルエットで並べる
-const K = .085;
-for (const p of P) {
-  const [W,, H] = p.body, [aw,, ah] = p.ams.size, top = p.ams.pos === 'top';
-  const w = top ? W : W + p.ams.gap + aw, h = top ? H + ah : Math.max(H, ah);
-  const r = (x, y, a, b, o = 1) => `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="18" opacity="${o}"/>`;
-  const b = document.createElement('button');
-  b.dataset.id = p.id;
-  b.innerHTML = `<svg width="${w*K}" height="${h*K}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${
-    top ? r((W-aw)/2, 0, aw, ah-12, .6) + r(0, ah, W, H) : r(0, h-H, W, H) + r(W+p.ams.gap, h-ah, aw, ah, .6)}</svg>${p.name}`;
-  b.onclick = () => { cur = p; history.replaceState(null, '', '#' + p.id); show(); b.scrollIntoView({block: 'nearest', inline: 'nearest'}); };
-  $('pick').append(b);
+// iPhone/iPad は Safari本体と主要ブラウザだけがAR(Quick Look)に対応
+const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const iosApp = iOS && /(CriOS|EdgiOS|FxiOS|DuckDuckGo)\//.test(navigator.userAgent);
+const safari = iOS && !iosApp && !window.webkit?.messageHandlers && document.createElement('a').relList.supports('ar');
+const iosAR = safari || iosApp;
+
+// 進み具合を伝えながら読み込む。同じファイルは一度しか取りに行かない
+const files = new Map();
+function load(url, total, onP) {
+  let f = files.get(url);
+  if (!f) {
+    f = {p: 0, subs: new Set()};
+    f.done = (async () => {
+      const r = await fetch(url);
+      if (!r.ok) throw Error(url);
+      const rd = r.body.getReader(), parts = []; let n = 0;
+      for (let c; !(c = await rd.read()).done;) {
+        parts.push(c.value); n += c.value.length; f.p = Math.min(1, n / total); f.subs.forEach(s => s(f.p));
+      }
+      return new Blob(parts, {type: r.headers.get('content-type')});
+    })();
+    f.done.catch(() => files.delete(url));
+    files.set(url, f);
+  }
+  f.subs.add(onP); onP(f.p);
+  return f.done.finally(() => f.subs.delete(onP));
 }
 
-function show() {
+let P, S, cur, id, turn = 0, arHref = '', ready = false, blobUrl = '';
+
+function silhouette(p, combo, k) {
+  const [W,, H] = p.body, [aw,, ah] = p.ams.size, top = p.ams.pos === 'top';
+  const w = top || !combo ? W : W + p.ams.gap + aw, h = !combo ? H : top ? H + ah : Math.max(H, ah);
+  const r = (x, y, a, b, o = 1) => `<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="18" opacity="${o}"/>`;
+  const ams = !combo ? '' : top ? r((W-aw)/2, 0, aw, ah-12, .6) : r(W+p.ams.gap, h-ah, aw, ah, .6);
+  return `<svg ${k ? `width="${w*k}" height="${h*k}"` : ''} viewBox="0 0 ${w} ${h}" aria-hidden="true">${ams}${r(0, h-H, W, H)}</svg>`;
+}
+
+function button(p) {  // p: 0〜1=準備中, true=押せる
+  ready = p === true;
+  $('go').disabled = !ready;
+  $('go').style.setProperty('--p', ready ? '100%' : p * 100 + '%');
+  $('go').textContent = ready ? '部屋に置く' : `準備中 ${Math.round(p * 100)}%`;
+  $('start').disabled = !ready;
+  $('start').textContent = ready ? 'カメラを開く' : '準備中';
+}
+const say = t => { $('row').hidden = !!t; $('msg').hidden = !t; $('msg').textContent = t; };
+
+function text() {
   const c = $('cb').checked, s = $('sp').checked;
-  const id = `${cur.id}-${c ? 'combo' : 'solo'}${s ? '-space' : ''}`;
-  mv.src = `models/${id}.glb`; mv.iosSrc = `models/${id}.usdz`;
+  id = `${cur.id}-${c ? 'combo' : 'solo'}${s ? '-space' : ''}`;
   $('nm').textContent = cur.name + (c ? ' Combo' : '');
   $('what').textContent = [cur.sub, s ? '必要スペースの寸法' : '外寸'].filter(Boolean).join('　');
-  S[id].forEach((v, i) => $('wdh'[i]).innerHTML = `${v}<small>mm</small>`);
+  S[id].mm.forEach((v, i) => $('wdh'[i]).innerHTML = `${v}<small>mm</small>`);
   $('amsn').textContent = `${cur.ams.name} を付ける`;
   $('amsp').textContent = cur.ams.pos === 'top' ? '本体の上に置く' : `本体の右に ${cur.ams.gap}mm あけて置く`;
   $('note').textContent = cur.note;
+  $('sil').innerHTML = silhouette(cur, c);
   for (const b of $('pick').children) b.setAttribute('aria-pressed', b.dataset.id === cur.id);
 }
-$('cb').onchange = $('sp').onchange = show;
-show();
-$('pick').querySelector('[aria-pressed=true]').scrollIntoView({block: 'nearest', inline: 'center'});
 
-const say = t => { $('go').hidden = true; $('msg').hidden = false; $('msg').textContent = t; };
-$('go').onclick = () => mv.activateAR();
-mv.addEventListener('ar-status', e => { if (e.detail.status === 'failed') say('ARを開始できませんでした。iPhoneはSafari、AndroidはChromeで開いてください。'); });
-mv.addEventListener('error', () => say('モデルを読み込めませんでした。通信を確認して開き直してください。'));
-mv.addEventListener('load', () => { if (!mv.canActivateAR) say('ARはスマホで使えます。iPhoneはSafari、AndroidはChromeでこのページを開いてください。'); }, {once: true});
+async function show() {
+  text();
+  const me = ++turn, live = () => me === turn, glb = `models/${id}.glb${V}`, usdz = `models/${id}.usdz${V}`, sz = S[id];
+  $('stage').classList.add('loading'); $('retry').hidden = true; $('bar1').hidden = false;
+  say(''); button(0);
+  try {
+    // iPhone: AR用モデルを最優先で読み切る。押した後の待ち時間をなくすため
+    if (iosAR) {
+      const b = await load(usdz, sz.usdz, p => live() && button(Math.min(p, .99)));
+      if (!live()) return;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = safari ? URL.createObjectURL(new Blob([b], {type: 'model/vnd.usdz+zip'})) : '';
+      arHref = (blobUrl || new URL(usdz, location.href).href) + '#allowsContentScaling=0';
+      button(true);
+    }
+    const got = [customElements.get('model-viewer') ? 1 : 0, 0], all = LIB_BYTES + sz.glb;
+    const upd = i => p => {
+      got[i] = p; if (!live()) return;
+      const t = Math.min(.99, (got[0] * LIB_BYTES + got[1] * sz.glb) / all);
+      $('bar1').value = t * 100; $('pct').textContent = `モデルを読み込み中 ${Math.round(t * 100)}%`;
+      if (!iosAR) button(t);
+    };
+    await Promise.all([got[0] || load(LIB, LIB_BYTES, upd(0)), load(glb, sz.glb, upd(1))]);
+    if (live()) { $('pct').textContent = '表示を準備しています'; if (!iosAR) $('go').textContent = 'もうすぐ準備できます'; }
+    await import('./' + LIB);
+    if (!live()) return;
+    if (mv.getAttribute('src') !== glb || !mv.loaded) await new Promise((ok, ng) => {
+      mv.addEventListener('load', ok, {once: true}); mv.addEventListener('error', ng, {once: true});
+      mv.setAttribute('src', glb);
+    });
+    if (!live()) return;
+    $('stage').classList.remove('loading');
+    if (iosAR) return;
+    if (mv.canActivateAR) button(true);
+    else say(iOS ? 'このアプリ内ではARが使えません。Safariでこのページを開いてください。'
+                 : 'ARはスマホで使えます。iPhoneはSafari、AndroidはChromeでこのページを開いてください。');
+  } catch (e) {
+    if (!live()) return;
+    console.error(e);
+    $('bar1').hidden = true; $('retry').hidden = false;
+    $('pct').textContent = '読み込めませんでした。通信を確認してください。';
+    if (!ready) $('go').textContent = '読み込めませんでした';
+  }
+}
+$('retry').onclick = () => S ? show() : location.reload();
+
+// ---- AR起動 ----
+function launch() {
+  seen = true;
+  try { localStorage.setItem('guide', '1'); } catch {}
+  if ($('guide').open) $('guide').close();
+  if (!iosAR) { xr('カメラを準備しています'); mv.activateAR(); return; }
+  const a = document.createElement('a');
+  a.rel = 'ar'; a.href = arHref; a.style.display = 'none';
+  if (safari) a.download = id + '.usdz';
+  a.append(document.createElement('img')); document.body.append(a); a.click(); a.remove();
+  const b = $('go'), me = turn; b.textContent = 'カメラを開いています';
+  setTimeout(() => { if (me === turn) button(true); }, 3000);
+}
+let seen = false; try { seen = !!localStorage.getItem('guide'); } catch {}
+$('go').onclick = () => { if (seen) launch(); else { seen = true; $('guide').showModal(); } };
+$('how').onclick = () => $('guide').showModal();
+$('start').onclick = launch;
+$('close').onclick = () => $('guide').close();
+
+// Android(WebXR): カメラ映像の上に、今やることを出し続ける
+let timer;
+function xr(t, next, ms) {
+  clearTimeout(timer); $('xr').hidden = !t; $('xr').textContent = t;
+  if (ms) timer = setTimeout(() => xr(next), ms);
+}
+const SCAN = '床や机を写しながら、スマホをゆっくり左右に動かしてください';
+let placed = false;
+mv.addEventListener('ar-status', ({detail: {status: s}}) => {
+  placed = s === 'object-placed';
+  if (s === 'session-started') xr(SCAN, '床を探しています。明るい場所で、模様や物のある床を写すと見つかりやすくなります', 10000);
+  else if (placed) xr('置けました。指でなぞると移動、2本指をひねると向きが変わります', '', 8000);
+  else xr('');
+  if (s === 'failed') say('ARを開始できませんでした。ChromeでこのページのURLを開き直し、カメラの使用を許可してください。');
+});
+mv.addEventListener('ar-tracking', ({detail: {status: s}}) => {
+  if (s === 'not-tracking') xr('位置を見失いました。床を写して、ゆっくり動かしてください');
+  else if (mv.getAttribute('ar-status') !== 'not-presenting') placed ? xr('') : xr(SCAN);
+});
+
+// ---- 開始 ----
+try {
+  [P, S] = await Promise.all([get('printers.json' + V), get('models/sizes.json' + V)]);
+  cur = P.find(p => p.id === location.hash.slice(1)) || P[0];
+  for (const p of P) {  // 全機種を同じ縮尺の正面シルエットで並べる
+    const b = document.createElement('button');
+    b.dataset.id = p.id; b.innerHTML = silhouette(p, true, .085) + p.name;
+    b.onclick = () => { cur = p; history.replaceState(null, '', '#' + p.id); show(); b.scrollIntoView({block: 'nearest', inline: 'nearest'}); };
+    $('pick').append(b);
+  }
+  $('cb').onchange = $('sp').onchange = show;
+  show();
+  $('pick').querySelector('[aria-pressed=true]').scrollIntoView({block: 'nearest', inline: 'center'});
+} catch (e) {
+  console.error(e); $('bar1').hidden = true; $('retry').hidden = false; $('go').textContent = '読み込めませんでした';
+  $('pct').textContent = '読み込めませんでした。通信を確認してください。';
+}
 </script>
 </body>
 </html>
