@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>3Dプリンタ実寸AR（スキャン表示）</title>
+<style>
+:root{--floor:#1fbf75;--desk:#3b93ff;--wall:#b18cff;--warn:#ff9d2e;--panel:rgb(18 22 21/.86)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#1b1f1e;color:#fff;font:16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;
+ -webkit-user-select:none;user-select:none;touch-action:none}
+html.xr,.xr body{background:transparent!important}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important;display:block}
+#ui{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;
+ padding:calc(max(12px,env(safe-area-inset-top)) + 8px) 14px calc(max(12px,env(safe-area-inset-bottom)) + 4px)}
+#ui button,#ui select{pointer-events:auto;font:inherit;color:#fff}
+button{border:0;cursor:pointer}:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card{background:var(--panel);border-radius:14px;padding:10px 14px}
+#msg{font-size:17px;font-weight:600;text-align:center}
+#key{display:flex;justify-content:center;gap:14px;margin:8px auto 0;font-size:13px;width:fit-content;padding:5px 14px}
+#key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+#info{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px 10px;margin-bottom:10px;text-align:center}
+#info span{display:block;font-size:12px;color:#c3cbc8}#info b{font-size:19px;font-variant-numeric:tabular-nums}
+#info .wide{grid-column:1/-1}
+#track{height:8px;border-radius:4px;background:#4b5452;overflow:hidden}#fill{height:100%;width:0;background:var(--warn)}
+.ok #fill{background:var(--floor)}
+.row{display:flex;gap:6px}
+.row button{flex:1;min-height:52px;border-radius:12px;background:var(--panel);font-weight:600;padding:0 4px;font-size:15px;white-space:nowrap}
+#put{flex:1.9;background:#0b6b45;font-size:18px}#put:disabled{background:#4b5452;color:#c3cbc8}
+#diag{margin-top:6px;font-size:11px;color:#dfe5e2;text-align:center;text-shadow:0 1px 2px #000}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:72px 24px 32px;max-width:480px;margin:auto}
+#start h1{font-size:23px;line-height:1.35;margin:0}#start ol{margin:0;padding-left:1.4em}#start li{margin:7px 0}
+#start label{font-size:13px;color:#c3cbc8}
+#start select{display:block;width:100%;min-height:48px;margin-top:4px;padding:0 12px;font:inherit;border-radius:10px;border:1px solid #67716e;background:#2a302e;color:#fff}
+#go{min-height:56px;border-radius:12px;background:#0b6b45;color:#fff;font:700 18px system-ui,sans-serif}#go:disabled{background:#4b5452}
+#err{color:#ffc27d;font-size:14px;margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="start">
+ <h1>床や机をスキャンして実寸で置く</h1>
+ <label>機種<select id="sel"></select></label>
+ <ol><li>スマホをゆっくり動かすと、読み取れた面に<b>色が付きます</b></li><li>置きたい場所が色で埋まるまで、少し角度を変えながら写します</li><li>位置を合わせて「ここに置く」を押します</li></ol>
+ <button id="go" disabled>準備中</button>
+ <p id="err" role="alert" hidden></p>
+</div>
+<div id="ui" hidden>
+ <div>
+  <div class="card" id="msg" role="status"></div>
+  <div class="card" id="key"><span><i style="--c:var(--floor)"></i>床</span><span><i style="--c:var(--desk)"></i>机・台</span><span id="kw"><i style="--c:var(--wall)"></i>壁</span></div>
+  <div id="diag"></div>
+ </div>
+ <div>
+  <div class="card" id="info">
+   <div><span>面の高さ</span><b id="ih">–</b></div><div><span>カメラから</span><b id="id">–</b></div><div><span>設置場所のスキャン</span><b id="ic">–</b></div>
+   <div class="wide" id="track"><div id="fill"></div></div>
+  </div>
+  <div class="row"><button id="quit">終了</button><button id="rot">45°回す</button><button id="tint">色を消す</button><button id="put" disabled>ここに置く</button></div>
+ </div>
+</div>
+<script type="module" src="ar.js?v=3"></script>
+</body>
+</html>

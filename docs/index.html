@@ -52,7 +52,7 @@ progress::-moz-progress-bar{background:var(--go)}
 #bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 #bar>*{max-width:728px;margin:auto}
 #row{display:flex;gap:10px}
-#go{flex:1;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
+#go{flex:1;min-width:0;line-height:1.3;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
 #go:disabled{background:linear-gradient(90deg,var(--go) var(--p,0%),#7d8a85 var(--p,0%));cursor:default}
 #how{flex:none;padding:0 16px;background:none;border:1px solid var(--ink);border-radius:12px}
 #msg{font-size:14px;text-align:center}
@@ -62,6 +62,8 @@ dialog h2{margin:0;font-size:20px}
 dialog ol{margin:10px 0;padding-left:1.5em}dialog li{margin:6px 0}
 dialog p{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:14px}
 #start{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--go);color:#fff;font-size:18px;font-weight:700}
+#ql,#close{font-size:15px}#ql{display:block;width:100%;min-height:48px;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:none}
+#ql:disabled{color:var(--sub)}
 #close{display:block;width:100%;min-height:44px;margin-top:4px;background:none;border:0}
 #demo{display:block;width:100%;height:auto;max-height:26vh}
 #demo .ph{animation:sweep 4.5s ease-in-out infinite}
@@ -94,9 +96,9 @@ dialog p{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:var(--b
   <g class="pr"><rect x="135" y="62" width="50" height="62" rx="4" fill="#0b6b45"/><rect x="140" y="38" width="40" height="22" rx="4" fill="#5b9c80"/></g>
   <g class="ph"><rect x="112" y="8" width="96" height="140" rx="12" fill="none" stroke="#1b1f1e" stroke-width="6"/></g>
  </svg>
- <ol><li>カメラを、置きたい<b>床や机</b>に向ける</li><li>スマホを<b>ゆっくり左右に</b>動かす</li><li>プリンタが出たら、<b>指でなぞって移動</b>、2本指をひねって向きを変える</li></ol>
- <p>カメラが開いてから数秒は、何も表示されません。床を探している時間なので、そのまま動かし続けてください。暗い場所や無地の床では時間がかかります。</p>
- <button id="start">カメラを開く</button><button id="close">閉じる</button>
+ <ol id="steps"></ol>
+ <p id="tip"></p>
+ <button id="start">カメラを開く</button><button id="ql" hidden disabled>開かない時は標準のARで置く（色分けなし）</button><button id="close">閉じる</button>
 </dialog>
 <script type="module">
 const $ = i => document.getElementById(i), mv = $('mv');
@@ -171,14 +173,15 @@ async function show() {
   $('stage').classList.add('loading'); $('retry').hidden = true; $('bar1').hidden = false;
   say(''); button(0);
   try {
-    // iPhone: AR用モデルを最優先で読み切る。押した後の待ち時間をなくすため
+    // iPhone: 色分けAR(App Clip)はすぐ押せる。予備の標準AR用モデルも先に読んでおく
     if (iosAR) {
-      const b = await load(usdz, sz.usdz, p => live() && button(Math.min(p, .99)));
+      button(true); $('ql').disabled = true;
+      const b = await load(usdz, sz.usdz, () => {});
       if (!live()) return;
       if (blobUrl) URL.revokeObjectURL(blobUrl);
       blobUrl = safari ? URL.createObjectURL(new Blob([b], {type: 'model/vnd.usdz+zip'})) : '';
       arHref = (blobUrl || new URL(usdz, location.href).href) + '#allowsContentScaling=0';
-      button(true);
+      $('ql').disabled = false;
     }
     const got = [customElements.get('model-viewer') ? 1 : 0, 0], all = LIB_BYTES + sz.glb;
     const upd = i => p => {
@@ -212,19 +215,43 @@ async function show() {
 $('retry').onclick = () => S ? show() : location.reload();
 
 // ---- AR起動 ----
-function launch() {
+// iPhone: Needle Go(App Clip)で ar.html を開く。SafariだけではAR画面に色を足せないため
+const clipUrl = () => {
+  const u = new URL('https://appclip.apple.com/id?p=tools.needle.launch-app.Clip');
+  u.searchParams.set('url', new URL(`ar.html?m=${id}`, location.href).href);
+  return u.href;
+};
+function done() {
   seen = true;
-  try { localStorage.setItem('guide', '1'); } catch {}
+  try { localStorage.setItem('guide', '3'); } catch {}
   if ($('guide').open) $('guide').close();
+}
+function busy(t, ms) {
+  const me = turn; $('go').textContent = t;
+  setTimeout(() => { if (me === turn) button(true); }, ms);
+}
+function launch() {
+  done();
   if (!iosAR) { xr('カメラを準備しています'); mv.activateAR(); return; }
+  busy('出たカードの「開く」を押す（出なければもう一度）', 7000);
+  location.href = clipUrl();
+}
+function quickLook() {
+  done();
   const a = document.createElement('a');
   a.rel = 'ar'; a.href = arHref; a.style.display = 'none';
   if (safari) a.download = id + '.usdz';
   a.append(document.createElement('img')); document.body.append(a); a.click(); a.remove();
-  const b = $('go'), me = turn; b.textContent = 'カメラを開いています';
-  setTimeout(() => { if (me === turn) button(true); }, 3000);
+  busy('カメラを開いています', 3000);
 }
-let seen = false; try { seen = !!localStorage.getItem('guide'); } catch {}
+$('ql').hidden = !iosAR; $('ql').onclick = quickLook;
+$('steps').innerHTML = iosAR
+  ? '<li>下から出るカードの<b>「開く」</b>を押す</li><li>スマホを<b>ゆっくり動かす</b>と、読み取れた床や机に<b>色が付く</b></li><li>置きたい場所が色で埋まったら<b>「ここに置く」</b>を押す</li>'
+  : '<li>カメラを、置きたい<b>床や机</b>に向ける</li><li>スマホを<b>ゆっくり左右に</b>動かす</li><li>プリンタが出たら、<b>指でなぞって移動</b>、2本指をひねって向きを変える</li>';
+$('tip').textContent = iosAR
+  ? 'アプリのインストールは不要です。カードには「Needle」と表示されます。暗い場所や無地の床では、色が付くまで時間がかかります。'
+  : 'カメラが開いてから数秒は、何も表示されません。床を探している時間なので、そのまま動かし続けてください。暗い場所や無地の床では時間がかかります。';
+let seen = false; try { seen = localStorage.getItem('guide') === '3'; } catch {}
 $('go').onclick = () => { if (seen) launch(); else { seen = true; $('guide').showModal(); } };
 $('how').onclick = () => $('guide').showModal();
 $('start').onclick = launch;
